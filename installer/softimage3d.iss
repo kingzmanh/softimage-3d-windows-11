@@ -51,9 +51,67 @@ Filename: "{app}\Softimage 3D.exe"; Description: "Start Softimage 3D now"; Flags
 [Code]
 function GetFileAttributes(lpFileName: String): DWORD;
   external 'GetFileAttributesW@kernel32.dll stdcall';
+function SHDefExtractIcon(pszIconFile: String; iIndex: Integer; uFlags: UINT;
+  var phiconLarge: LongWord; var phiconSmall: LongWord; nIconSize: UINT): Integer;
+  external 'SHDefExtractIconW@shell32.dll stdcall';
+function GetWindow(hWnd: HWND; uCmd: UINT): HWND;
+  external 'GetWindow@user32.dll stdcall';
+function DrawIconEx(hdc: LongWord; xLeft, yTop: Integer; hIcon: LongWord; cxWidth, cyWidth: Integer;
+  istepIfAniCur: UINT; hbrFlickerFreeDraw: LongWord; diFlags: UINT): BOOL;
+  external 'DrawIconEx@user32.dll stdcall';
 
 var
   SrcPage: TInputDirWizardPage;
+  IconDone: String;
+
+{ Show Softimage's own icon (from the user's soft.exe; no Softimage art ships with us)
+  on a setup/uninstall window: title bar, taskbar and the small picture top right. }
+procedure UseSoftIcon(Form: TSetupForm; Pic: TBitmapImage; Panel: TPanel; SoftExe: String);
+var
+  Big, Small, Owner: LongWord;
+  Bmp: TBitmap;
+begin
+  if (SoftExe = IconDone) or not FileExists(SoftExe) then Exit;
+  Big := 0; Small := 0;
+  if SHDefExtractIcon(SoftExe, 0, 0, Big, Small, (16 shl 16) or 32) <> 0 then Exit;
+  if (Big = 0) or (Small = 0) then Exit;
+  IconDone := SoftExe;
+  SendMessage(Form.Handle, $80, 1, Big);     { WM_SETICON, ICON_BIG }
+  SendMessage(Form.Handle, $80, 0, Small);   { WM_SETICON, ICON_SMALL }
+  Owner := GetWindow(Form.Handle, 4);        { GW_OWNER: Inno's hidden application window }
+  if Owner <> 0 then
+  begin
+    SendMessage(Owner, $80, 1, Big);
+    SendMessage(Owner, $80, 0, Small);
+  end;
+  Bmp := TBitmap.Create;
+  try
+    Bmp.Width := 32;
+    Bmp.Height := 32;
+    Bmp.Canvas.Brush.Color := Panel.Color;
+    Bmp.Canvas.Pen.Color := Panel.Color;
+    Bmp.Canvas.Rectangle(0, 0, 32, 32);
+    DrawIconEx(Bmp.Canvas.Handle, 0, 0, Big, 32, 32, 0, 0, 3);
+    Pic.Stretch := False;
+    Pic.Center := True;
+    Pic.Bitmap := Bmp;
+  finally
+    Bmp.Free;
+  end;
+  Log('Softimage icon set from ' + SoftExe);
+end;
+
+procedure WizardSoftIcon(Dir: String);
+begin
+  UseSoftIcon(WizardForm, WizardForm.WizardSmallBitmapImage, WizardForm.MainPanel,
+              RemoveBackslashUnlessRoot(Dir) + '\3D\bin\soft.exe');
+end;
+
+procedure InitializeUninstallProgressForm;
+begin
+  UseSoftIcon(UninstallProgressForm, UninstallProgressForm.WizardSmallBitmapImage,
+              UninstallProgressForm.MainPanel, ExpandConstant('{app}\3D\bin\soft.exe'));
+end;
 
 function NormDir(S: String): String;
 begin
@@ -87,6 +145,8 @@ begin
   if (Def = '') and DirExists('C:\SOFT3D_3.7\3D\bin') then
     Def := 'C:\SOFT3D_3.7';
   SrcPage.Values[0] := Def;
+  if Def <> '' then
+    WizardSoftIcon(Def);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -118,6 +178,8 @@ begin
       Result := MsgBox('No licence file (flexlm\licenses\license.dat) found in this folder. ' +
                        'Softimage will not start without a valid licence. Continue anyway?',
                        mbConfirmation, MB_YESNO) = IDYES;
+    if Result then
+      WizardSoftIcon(S);
   end;
 end;
 

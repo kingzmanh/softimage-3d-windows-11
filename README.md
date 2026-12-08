@@ -40,7 +40,8 @@ virtual machine) where Softimage|3D 3.7 is installed, then run
 
 Setup copies it to `C:\SOFT3D_3.7` (the path Softimage's own files use; it can be
 somewhere else, then the launcher links `C:\SOFT3D_3.7` to it) and adds the
-Windows 11 layer. Start **Softimage 3D** from the Start menu or the desktop.
+Windows 11 layer. Start **Softimage 3D** from the Start menu or the desktop; the
+shortcuts show Softimage's own icon, taken from your `soft.exe`.
 
 Your scenes and settings go to `C:\SOFT3D_3.7\home`. Uninstalling removes what
 setup copied but leaves `home`.

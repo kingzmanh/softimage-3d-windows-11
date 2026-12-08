@@ -19,7 +19,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputBaseFilename=Softimage3D-Win11-Setup
 SetupIconFile=..\src\softimage3d.ico
-UninstallDisplayIcon={app}\Softimage 3D.exe
+UninstallDisplayIcon={app}\3D\bin\soft.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -39,10 +39,11 @@ Source: "..\build\Softimage 3D.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; DestName: "README - Windows 11.md"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Softimage 3D"; Filename: "{app}\Softimage 3D.exe"
+; shortcuts show Softimage's own icon, taken from your soft.exe
+Name: "{group}\Softimage 3D"; Filename: "{app}\Softimage 3D.exe"; IconFilename: "{app}\3D\bin\soft.exe"
 Name: "{group}\Read me (Windows 11)"; Filename: "{app}\README - Windows 11.md"
 Name: "{group}\Uninstall"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Softimage 3D"; Filename: "{app}\Softimage 3D.exe"; Tasks: desktopicon
+Name: "{autodesktop}\Softimage 3D"; Filename: "{app}\Softimage 3D.exe"; IconFilename: "{app}\3D\bin\soft.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Softimage 3D.exe"; Description: "Start Softimage 3D now"; Flags: nowait postinstall skipifsilent

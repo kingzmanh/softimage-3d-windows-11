@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define SI "C:\\SOFT3D_3.7"
@@ -45,8 +46,48 @@ static BOOL run(char *cmd, DWORD flags, WORD show, PROCESS_INFORMATION *pi) {
 
 static void setenv2(const char *k, const char *v) { SetEnvironmentVariableA(k, v); }
 
+/* --icon-from <soft.exe> <out.exe>: write a copy of this launcher to <out.exe> whose icon
+ * is the one in the user's own soft.exe (run once by setup; no Softimage art ships with us). */
+#pragma pack(push, 2)
+typedef struct { BYTE w, h, colors, res; WORD planes, bits; DWORD bytes; WORD id; } GRPENTRY;
+typedef struct { WORD res, type, count; GRPENTRY e[1]; } GRPDIR;
+#pragma pack(pop)
+
+static HMODULE g_src; static LPSTR g_group;
+static BOOL CALLBACK first_group(HMODULE m, LPCSTR type, LPSTR name, LONG_PTR p) {
+    (void)m; (void)type; (void)p;
+    g_group = IS_INTRESOURCE(name) ? name : _strdup(name);
+    return FALSE;                                        /* first icon group = the program's icon */
+}
+static int icon_from(const char *soft, const char *out) {
+    char me[MAX_PATH]; GetModuleFileNameA(0, me, MAX_PATH);
+    if (!CopyFileA(me, out, FALSE)) return 2;
+    g_src = LoadLibraryExA(soft, 0, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!g_src) return 3;
+    EnumResourceNamesA(g_src, (LPCSTR)RT_GROUP_ICON, first_group, 0);
+    HRSRC hg = g_group ? FindResourceA(g_src, g_group, (LPCSTR)RT_GROUP_ICON) : 0;
+    if (!hg) return 4;
+    GRPDIR *gd = (GRPDIR *)LockResource(LoadResource(g_src, hg));
+    DWORD gsz = SizeofResource(g_src, hg);
+    /* the launcher's only resources are its icon: start the copy with none */
+    HANDLE upd = BeginUpdateResourceA(out, TRUE);
+    if (!upd) return 5;
+    /* add soft.exe's icon images and its group as icon group 1 */
+    WORD lang = MAKELANGID(LANG_NEUTRAL, SUBLANG_NEUTRAL);
+    for (int i = 0; i < gd->count; i++) {
+        HRSRC hi = FindResourceA(g_src, MAKEINTRESOURCEA(gd->e[i].id), (LPCSTR)RT_ICON);
+        if (!hi) continue;
+        UpdateResourceA(upd, (LPCSTR)RT_ICON, MAKEINTRESOURCEA(gd->e[i].id), lang,
+                        LockResource(LoadResource(g_src, hi)), SizeofResource(g_src, hi));
+    }
+    UpdateResourceA(upd, (LPCSTR)RT_GROUP_ICON, MAKEINTRESOURCEA(1), lang, gd, gsz);
+    return EndUpdateResourceA(upd, FALSE) ? 0 : 1000 + (int)GetLastError();
+}
+
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR args, int show) {
     (void)hi; (void)hp; (void)show;
+    if (__argc == 4 && !strcmp(__argv[1], "--icon-from"))
+        return icon_from(__argv[2], __argv[3]);
     char me[MAX_PATH], dir[MAX_PATH], cmd[4096], buf[4096];
     GetModuleFileNameA(0, me, MAX_PATH);
     strcpy(dir, me); *strrchr(dir, '\\') = 0;

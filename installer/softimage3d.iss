@@ -121,6 +121,26 @@ begin
   end;
 end;
 
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  RC: Integer;
+  Dir: String;
+begin
+  { give the launcher the icon of the user's own soft.exe (no Softimage art ships with us) }
+  if CurStep = ssPostInstall then
+  begin
+    Dir := ExpandConstant('{app}');
+    if Exec(Dir + '\Softimage 3D.exe',
+            '--icon-from "' + Dir + '\3D\bin\soft.exe" "' + Dir + '\Softimage 3D.new.exe"',
+            Dir, SW_HIDE, ewWaitUntilTerminated, RC) and (RC = 0) then
+    begin
+      if DeleteFile(Dir + '\Softimage 3D.exe') then
+        RenameFile(Dir + '\Softimage 3D.new.exe', Dir + '\Softimage 3D.exe');
+    end;
+    DeleteFile(Dir + '\Softimage 3D.new.exe');
+  end;
+end;
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := (PageID = SrcPage.ID) and WizardSilent;
